@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedLine Labs | Transcritor Clínico de Exames</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Fallback de fontes e estilos base caso o CDN de fontes ou Tailwind esteja restrito na rede hospitalar */
+        :root {
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        body {
+            font-family: var(--font-sans);
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        textarea, .font-mono-custom {
+            font-family: var(--font-mono);
+        }
+    </style>
+    <script>
+        if (window.tailwind) {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        colors: {
+                            medical: {
+                                50: '#f0f7ff',
+                                100: '#e0effe',
+                                200: '#bae0fd',
+                                500: '#0ea5e9',
+                                600: '#0284c7',
+                                700: '#0369a1',
+                                800: '#075985',
+                                900: '#0c4a6e',
+                            }
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-sky-200 selection:text-sky-900">
+
+    <!-- Cabeçalho Hospitalar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-sky-600 text-white p-2 rounded-xl shadow-sm shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 tracking-tight leading-none">MedLine <span class="text-sky-600 font-semibold">Labs</span></h1>
+                    <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">Transcrição Inteligente para Evolução Clínica</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Selo de Privacidade LGPD -->
+                <div class="hidden md:flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-full text-xs font-medium" title="Processamento 100% local no navegador">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                    </svg>
+                    <span>100% Local &bull; LGPD</span>
+                </div>
+
+                <button id="toggleSettingsBtn" onclick="toggleSettings()" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                    </svg>
+                    <span>Personalizar Siglas</span>
+                    <span id="customCountBadge" class="hidden bg-sky-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Painel Expansível: Personalizar Siglas & Portabilidade entre Computadores -->
+        <section id="settingsPanel" class="hidden mb-6 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <div class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Dicionário de Exames & Portabilidade</h2>
+                    <p class="text-xs text-slate-500">As siglas padrão já vêm fixas no sistema. Aqui você pode criar siglas extras ou exportar/importar suas regras entre computadores.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="exportConfig()" class="text-xs font-medium px-3 py-1.5 bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors">
+                        Exportar Siglas (Copiar JSON)
+                    </button>
+                    <button type="button" onclick="toggleImportBox()" class="text-xs font-medium px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 rounded-lg transition-colors">
+                        Importar Siglas
+                    </button>
+                    <button type="button" onclick="resetCustomRules()" class="text-xs text-rose-600 hover:text-rose-700 font-medium px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+                        Limpar Extras
+                    </button>
+                </div>
+            </div>
+
+            <!-- Área de Importação Rápida -->
+            <div id="importBox" class="hidden bg-sky-50/70 px-5 py-4 border-b border-sky-100">
+                <label class="block text-xs font-semibold text-sky-900 mb-1.5">Cole o código JSON exportado de outro computador:</label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="importJsonInput" placeholder='[{"acronym":"Trop","terms":["Troponina"],"unit":""}]' class="flex-1 px-3 py-2 text-xs font-mono-custom bg-white border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    <button type="button" onclick="importConfig()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg transition-colors shrink-0">
+                        Aplicar Importação
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Formulário de Adição -->
+                <div class="lg:col-span-1 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h3 class="text-sm font-semibold text-slate-800 mb-3">Adicionar Exame Extra</h3>
+                    <form id="addRuleForm" onsubmit="addCustomRule(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nome(s) no Laudo (separados por vírgula)</label>
+                            <input type="text" id="newRuleTerms" required placeholder="Ex: Ferritina, Ferritina Sérica" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Sigla na Evolução</label>
+                                <input type="text" id="newRuleAcronym" required placeholder="Ex: Ferrit" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Unidade (opcional)</label>
+                                <input type="text" id="newRuleUnit" placeholder="Ex: % ou vazio" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2 px-4 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors">
+                            + Adicionar ao Dicionário
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Lista de Regras Ativas -->
+                <div class="lg:col-span-2 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Exames Mapeados (<span id="totalRulesCount">0</span>)</span>
+                        <input type="text" id="searchRuleInput" oninput="renderRulesList()" placeholder="Filtrar por sigla, grupo ou nome..." class="text-xs px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500 w-full sm:w-64">
+                    </div>
+                    <div id="rulesListContainer" class="flex-1 max-h-64 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grid Principal: Entrada à Esquerda | Saída à Direita -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Coluna 1: Entrada de Dados (Laudo Bruto) -->
+            <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col overflow-hidden">
+                <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                        <h2 class="text-sm font-semibold text-slate-800">1. Cole o Laudo do Prontuário</h2>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="loadExample()" class="text-xs font-medium px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 rounded-lg transition-colors">
+                            Carregar Exemplo Completo
+                        </button>
+                        <button type="button" onclick="clearInput()" class="text-xs font-medium px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors">
+                            Limpar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-4 flex-1 flex flex-col">
+                    <textarea 
+                        id="rawInput" 
+                        rows="17" 
+                        oninput="processExams()" 
+                        onpaste="handlePaste()"
+                        placeholder="Cole aqui o texto copiado do prontuário (Ctrl+V)...&#10;&#10;Suporta: Hemograma, Bioquímica, Gasometria, Coagulograma, Urina (EAS), Líquor (LCR), Hemocultura, Urocultura, Swab de Vigilância, Quadriplex Respiratório e Painel Fecal (Coprocultura, Rotavírus, Adenovírus, Clostridium)."
+                        class="w-full flex-1 p-3.5 text-sm font-mono-custom bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 resize-y leading-relaxed text-slate-700 placeholder:text-slate-400"
+                    ></textarea>
+                    
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <span>Valores de referência e métodos são descartados automaticamente.</span>
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 rounded-lg text-slate-700 font-medium transition-colors">
+                            <input type="checkbox" id="autoCopyCheckbox" onchange="savePreferences()" class="rounded text-sky-600 focus:ring-sky-500 w-3.5 h-3.5">
+                            <span>Auto-copiar ao colar</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna 2: Resultado Formatado para Evolução -->
+            <div class="lg:col-span-6 flex flex-col gap-5">
+                
+                <!-- Card Principal de Saída -->
+                <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                    <div class="px-5 py-3.5 bg-sky-900 text-white flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            <h2 class="text-sm font-semibold">2. Resumo em Linha (Pronto para Evolução)</h2>
+                        </div>
+                        <span id="detectedCountBadge" class="text-xs bg-sky-800 text-sky-100 px-2.5 py-0.5 rounded-full font-medium">
+                            0 itens extraídos
+                        </span>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <!-- Controles de Formatação -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium text-slate-500">Separador:</span>
+                                <div class="inline-flex rounded-lg bg-slate-100 p-1" role="group">
+                                    <button type="button" onclick="setSeparator(' / ')" data-sep=" / " class="sep-btn px-2.5 py-1 text-xs font-mono-custom font-semibold rounded-md bg-white text-sky-700 shadow-sm transition-all"> / </button>
+                                    <button type="button" onclick="setSeparator(' | ')" data-sep=" | " class="sep-btn px-2.5 py-1 text-xs font-mono-custom font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all"> | </button>
+                                    <button type="button" onclick="setSeparator('; ')" data-sep="; " class="sep-btn px-2.5 py-1 text-xs font-mono-custom font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">; </button>
+                                </div>
+                            </div>
+
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700">
+                                <input type="checkbox" id="includeDateCheckbox" checked onchange="savePreferences(); processExams();" class="rounded text-sky-600 focus:ring-sky-500 w-3.5 h-3.5">
+                                <span>Incluir data (DD/MM)</span>
+                            </label>
+                        </div>
+
+                        <!-- Caixa de Texto de Saída Editável -->
+                        <div class="relative">
+                            <textarea 
+                                id="outputResult" 
+                                rows="7" 
+                                placeholder="O resumo formatado em linha aparecerá aqui automaticamente..."
+                                class="w-full p-4 text-sm sm:text-base font-mono-custom font-medium bg-sky-50/40 border-2 border-sky-200 rounded-xl focus:bg-white focus:outline-none focus:border-sky-500 text-slate-900 leading-relaxed"
+                            ></textarea>
+                        </div>
+
+                        <!-- Botão Gigante de Copiar -->
+                        <button 
+                            id="copyBtn" 
+                            type="button" 
+                            onclick="copyResult()" 
+                            class="w-full py-3.5 px-6 bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-semibold text-base rounded-xl shadow-md shadow-sky-600/20 flex items-center justify-center gap-2.5 transition-all"
+                        >
+                            <svg id="copyIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                            </svg>
+                            <span id="copyBtnText">Copiar Resumo</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Card de Conferência Rápida (Chips dos Exames Extraídos) -->
+                <div id="previewChipsCard" class="hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Conferência Rápida (Clique para remover/restaurar)</h3>
+                        <span id="detectedDateInfo" class="text-xs text-sky-700 font-medium"></span>
+                    </div>
+                    <div id="chipsContainer" class="flex flex-wrap gap-1.5">
+                        <!-- Chips gerados via JS -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Notificação Toast Flutuante -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-400 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+            </svg>
+            <span id="toastMessage">Copiado para a área de transferência!</span>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. DICIONÁRIO PADRÃO EMBUTIDO (EXAMES QUANTITATIVOS)
+        // =========================================================================
+        const DEFAULT_RULES = [
+            // Hemograma
+            { id: 'hb', group: 'Hemograma', acronym: 'Hb', terms: ['Hemoglobina', 'HB'], unit: '' },
+            { id: 'ht', group: 'Hemograma', acronym: 'Ht', terms: ['Hematócrito', 'Hematocrito', 'HT'], unit: '%' },
+            { id: 'leuco', group: 'Hemograma', acronym: 'Leuco', terms: ['Leucócitos Totais', 'Leucócitos', 'Leucocitos', 'Globulos Brancos', 'Glóbulos Brancos'], unit: '' },
+            { id: 'bast', group: 'Hemograma', acronym: 'Bast', terms: ['Bastonetes', 'Bastões', 'Bastoes'], unit: '%', isDiff: true },
+            { id: 'seg', group: 'Hemograma', acronym: 'Seg', terms: ['Segmentados', 'Neutrófilos Segmentados', 'Neutrofilos Segmentados'], unit: '%', isDiff: true },
+            { id: 'linf', group: 'Hemograma', acronym: 'Linf', terms: ['Linfócitos Típicos', 'Linfócitos', 'Linfocitos'], unit: '%', isDiff: true },
+            { id: 'mono', group: 'Hemograma', acronym: 'Mono', terms: ['Monócitos', 'Monocitos'], unit: '%', isDiff: true },
+            { id: 'eos', group: 'Hemograma', acronym: 'Eos', terms: ['Eosinófilos', 'Eosinofilos'], unit: '%', isDiff: true },
+            { id: 'baso', group: 'Hemograma', acronym: 'Baso', terms: ['Basófilos', 'Basofilos'], unit: '%', isDiff: true },
+            { id: 'plaq', group: 'Hemograma', acronym: 'Plaq', terms: ['Plaquetas', 'Contagem de Plaquetas'], unit: '' },
+
+            // Função Renal e Eletrólitos
+            { id: 'ur', group: 'Renal/Eletrólitos', acronym: 'Ur', terms: ['Ureia', 'Uréia'], unit: '' },
+            { id: 'cr', group: 'Renal/Eletrólitos', acronym: 'Cr', terms: ['Creatinina'], unit: '' },
+            { id: 'na', group: 'Renal/Eletrólitos', acronym: 'Na', terms: ['Sódio', 'Sodio'], unit: '' },
+            { id: 'k', group: 'Renal/Eletrólitos', acronym: 'K', terms: ['Potássio', 'Potassio'], unit: '' },
+            { id: 'cai', group: 'Renal/Eletrólitos', acronym: 'Cai', terms: ['Cálcio Iônico', 'Calcio Ionico', 'Cálcio Ionizado', 'Calcio Ionizado'], unit: '' },
+            { id: 'ca', group: 'Renal/Eletrólitos', acronym: 'Ca', terms: ['Cálcio Total', 'Calcio Total', 'Cálcio', 'Calcio'], unit: '' },
+            { id: 'mg', group: 'Renal/Eletrólitos', acronym: 'Mg', terms: ['Magnésio', 'Magnesio'], unit: '' },
+            { id: 'p', group: 'Renal/Eletrólitos', acronym: 'P', terms: ['Fósforo', 'Fosforo'], unit: '' },
+            { id: 'cl', group: 'Renal/Eletrólitos', acronym: 'Cl', terms: ['Cloro', 'Cloretos'], unit: '' },
+
+            // Inflamação e Infecção
+            { id: 'pcr', group: 'Inflamatórios', acronym: 'PCR', terms: ['Proteína C Reativa', 'Proteina C Reativa', 'PCR Ultrassensível', 'PCR Quantitativo', 'PCR'], unit: '' },
+            { id: 'pct', group: 'Inflamatórios', acronym: 'PCT', terms: ['Procalcitonina', 'PCT'], unit: '' },
+            { id: 'vhs', group: 'Inflamatórios', acronym: 'VHS', terms: ['Velocidade de Hemossedimentação', 'Hemossedimentação', 'VHS'], unit: '' },
+            { id: 'lac', group: 'Inflamatórios', acronym: 'Lac', terms: ['Lactato Arterial', 'Lactato Venoso', 'Lactato', 'Ácido Lático', 'Acido Latico'], unit: '' },
+
+            // Hepático e Biliar
+            { id: 'tgo', group: 'Hepático/Biliar', acronym: 'TGO', terms: ['TGO', 'AST', 'Transaminase Oxalacética', 'Aspartato Aminotransferase'], unit: '' },
+            { id: 'tgp', group: 'Hepático/Biliar', acronym: 'TGP', terms: ['TGP', 'ALT', 'Transaminase Pirúvica', 'Alanina Aminotransferase'], unit: '' },
+            { id: 'bt', group: 'Hepático/Biliar', acronym: 'BT', terms: ['Bilirrubinas Totais', 'Bilirrubina Total'], unit: '' },
+            { id: 'bd', group: 'Hepático/Biliar', acronym: 'BD', terms: ['Bilirrubina Direta'], unit: '' },
+            { id: 'bi', group: 'Hepático/Biliar', acronym: 'BI', terms: ['Bilirrubina Indireta'], unit: '' },
+            { id: 'ggt', group: 'Hepático/Biliar', acronym: 'GGT', terms: ['Gama GT', 'Gama-GT', 'Gama Glutamil Transferase', 'GGT'], unit: '' },
+            { id: 'fa', group: 'Hepático/Biliar', acronym: 'FA', terms: ['Fosfatase Alcalina'], unit: '' },
+            { id: 'alb', group: 'Hepático/Biliar', acronym: 'Alb', terms: ['Albumina'], unit: '' },
+            { id: 'amil', group: 'Hepático/Biliar', acronym: 'Amil', terms: ['Amilase'], unit: '' },
+            { id: 'lip', group: 'Hepático/Biliar', acronym: 'Lip', terms: ['Lipase'], unit: '' },
+
+            // Coagulação
+            { id: 'rni', group: 'Coagulação', acronym: 'RNI', terms: ['RNI', 'INR', 'Relação Normatizada Internacional'], unit: '' },
+            { id: 'tp', group: 'Coagulação', acronym: 'TP', terms: ['Tempo de Protrombina', 'TAP', 'TP'], unit: '' },
+            { id: 'ttpa', group: 'Coagulação', acronym: 'TTPA', terms: ['TTPA', 'KPTT', 'Tempo de Tromboplastina Parcial Ativada'], unit: '' },
+            { id: 'fib', group: 'Coagulação', acronym: 'Fib', terms: ['Fibrinogênio', 'Fibrinogenio'], unit: '' },
+            { id: 'dd', group: 'Coagulação', acronym: 'DD', terms: ['D-dímero', 'D-dimero', 'Dímero D', 'Dimero D', 'Dímero-D'], unit: '' },
+
+            // Gasometria
+            { id: 'ph', group: 'Gasometria', acronym: 'pH', terms: ['pH'], unit: '', caseSensitive: true },
+            { id: 'pco2', group: 'Gasometria', acronym: 'pCO2', terms: ['pCO2', 'PCO2'], unit: '' },
+            { id: 'po2', group: 'Gasometria', acronym: 'pO2', terms: ['pO2', 'PO2'], unit: '' },
+            { id: 'hco3', group: 'Gasometria', acronym: 'HCO3', terms: ['HCO3', 'Bicarbonato', 'HCO3-'], unit: '' },
+            { id: 'be', group: 'Gasometria', acronym: 'BE', terms: ['Base Excess', 'Excesso de Base', 'BE'], unit: '' },
+            { id: 'sato2', group: 'Gasometria', acronym: 'SatO2', terms: ['SatO2', 'Saturação de O2', 'Saturacao de O2', 'SO2'], unit: '%' },
+
+            // Metabólico e Outros
+            { id: 'glic', group: 'Metabólico/Outros', acronym: 'Glic', terms: ['Glicemia', 'Glicose'], unit: '' },
+            { id: 'trop', group: 'Metabólico/Outros', acronym: 'Trop', terms: ['Troponina I', 'Troponina T', 'Troponina Ultrassensível', 'Troponina'], unit: '' },
+            { id: 'ckmb', group: 'Metabólico/Outros', acronym: 'CKMB', terms: ['CK-MB', 'CKMB', 'Creatinoquinase MB'], unit: '' },
+            { id: 'cpk', group: 'Metabólico/Outros', acronym: 'CPK', terms: ['CPK', 'CK Total', 'Creatinoquinase Total', 'Creatinofosfoquinase'], unit: '' },
+            { id: 'tsh', group: 'Metabólico/Outros', acronym: 'TSH', terms: ['TSH', 'Hormônio Tireoestimulante'], unit: '' },
+            { id: 't4l', group: 'Metabólico/Outros', acronym: 'T4L', terms: ['T4 Livre', 'Tiroxina Livre'], unit: '' }
+        ];
+
+        // Metadados dos blocos especiais para exibição na lista de dicionário
+        const SPECIAL_BLOCKS_INFO = [
+            { id: 'blk_eas', group: 'Urina', acronym: 'EAS', terms: ['Urina Tipo I', 'Sumário de Urina', 'EAS (Leuco, Hem, Nit, EstLeuc, Prot, Glic, Cet)'] },
+            { id: 'blk_lcr', group: 'Líquor', acronym: 'LCR', terms: ['Líquor', 'Líquido Cefalorraquidiano (Cel, Linf/Neut/Mono, Glic, Prot, Gram, Cult)'] },
+            { id: 'blk_hmc', group: 'Culturas', acronym: 'Hmc', terms: ['Hemocultura (1ª/2ª amostra, status ou germe)'] },
+            { id: 'blk_urocult', group: 'Culturas', acronym: 'Urocult', terms: ['Urocultura (neg, em andamento ou germe + UFC/mL)'] },
+            { id: 'blk_swab', group: 'Vigilância', acronym: 'SwabVig', terms: ['Swab de Vigilância (KPC, MRSA, VRE, ESBL, Carbapenemase)'] },
+            { id: 'blk_quad', group: 'Painel Viral', acronym: 'Quadriplex', terms: ['Painel Viral Respiratório (Influenza A, Influenza B, VSR, SARS-CoV-2)'] },
+            { id: 'blk_copro', group: 'Painel Fecal', acronym: 'Coprocult', terms: ['Coprocultura (neg ou patógeno isolado)'] },
+            { id: 'blk_rota', group: 'Painel Fecal', acronym: 'Rotavirus', terms: ['Pesquisa de Rotavírus nas fezes'] },
+            { id: 'blk_adeno', group: 'Painel Fecal', acronym: 'Adenovirus', terms: ['Pesquisa de Adenovírus nas fezes'] },
+            { id: 'blk_clost', group: 'Painel Fecal', acronym: 'Clostridium', terms: ['Clostridium difficile (Toxinas A/B, GDH)'] }
+        ];
+
+        // Estado da Aplicação
+        let customRules = [];
+        let currentSeparator = ' / ';
+        let ignoredIds = new Set();
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderRulesList();
+            updateCustomBadge();
+        });
+
+        // =========================================================================
+        // 2. GERENCIAMENTO DE ESTADO, PORTABILIDADE E LOCALSTORAGE
+        // =========================================================================
+        function loadState() {
+            try {
+                const savedCustom = localStorage.getItem('medline_custom_rules');
+                if (savedCustom) {
+                    customRules = JSON.parse(savedCustom);
+                }
+
+                const savedPrefs = localStorage.getItem('medline_prefs');
+                if (savedPrefs) {
+                    const prefs = JSON.parse(savedPrefs);
+                    if (prefs.separator) setSeparator(prefs.separator, false);
+                    if (typeof prefs.autoCopy === 'boolean') {
+                        document.getElementById('autoCopyCheckbox').checked = prefs.autoCopy;
+                    }
+                    if (typeof prefs.includeDate === 'boolean') {
+                        document.getElementById('includeDateCheckbox').checked = prefs.includeDate;
+                    }
+                }
+            } catch (e) {
+                console.error('Erro ao carregar preferências:', e);
+            }
+        }
+
+        function savePreferences() {
+            try {
+                const prefs = {
+                    separator: currentSeparator,
+                    autoCopy: document.getElementById('autoCopyCheckbox').checked,
+                    includeDate: document.getElementById('includeDateCheckbox').checked
+                };
+                localStorage.setItem('medline_prefs', JSON.stringify(prefs));
+            } catch (e) {
+                console.error('Erro ao salvar preferências:', e);
+            }
+        }
+
+        function getAllQuantitativeRules() {
+            return [...customRules, ...DEFAULT_RULES];
+        }
+
+        // =========================================================================
+        // 3. MOTOR DE PARSING DE BLOCOS ESPECIAIS (URINA, LÍQUOR, CULTURAS, VIRAIS/FECAIS)
+        // =========================================================================
+        function normalizeStr(str) {
+            return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        }
+
+        function isolateSections(rawText) {
+            /**
+             * Divide o texto do laudo em seções quando há títulos clínicos conhecidos,
+             * evitando que "Leucócitos" ou "Glicose" da Urina/Líquor se misturem com o sangue.
+             */
+            const lines = rawText.split(/\r?\n/);
+            const sections = {
+                blood: [],
+                eas: [],
+                lcr: [],
+                hmc: [],
+                urocult: [],
+                swab: [],
+                quadriplex: [],
+                coprocult: [],
+                fecalPanel: []
+            };
+
+            let currentTarget = 'blood';
+
+            for (const line of lines) {
+                const norm = normalizeStr(line.trim());
+                if (!norm) {
+                    sections[currentTarget].push(line);
+                    continue;
+                }
+
+                // Detecção de troca de cabeçalho de exame
+                if (/^(?:exame\s*de\s*urina|urina\s*(?:tipo\s*i|1|rotina)|eas\b|sumario\s*de\s*urina|parcial\s*de\s*urina)/.test(norm)) {
+                    currentTarget = 'eas';
+                } else if (/^(?:liquor\b|liquido\s*cefalorraquidiano|lcr\b|analise\s*de\s*liquor)/.test(norm)) {
+                    currentTarget = 'lcr';
+                } else if (/^(?:hemocultura|hmc\b)/.test(norm)) {
+                    currentTarget = 'hmc';
+                } else if (/^(?:urocultura|cultura\s*de\s*urina)/.test(norm)) {
+                    currentTarget = 'urocult';
+                } else if (/^(?:swab\s*(?:de\s*)?vigilancia|pesquisa\s*de\s*(?:kpc|mrsa|vre|esbl|carbapenemase)|cultura\s*de\s*vigilancia)/.test(norm)) {
+                    currentTarget = 'swab';
+                } else if (/^(?:painel\s*(?:viral|respiratorio)|quadriplex|pesquisa\s*de\s*virus\s*respiratorios)/.test(norm)) {
+                    currentTarget = 'quadriplex';
+                } else if (/^(?:coprocultura|cultura\s*de\s*fezes)/.test(norm)) {
+                    currentTarget = 'coprocult';
+                } else if (/^(?:pesquisa\s*de\s*(?:rotavirus|adenovirus)|clostridium\s*difficile|toxinas?\s*a\s*(?:e|\/)\s*b|painel\s*fecal)/.test(norm)) {
+                    currentTarget = 'fecalPanel';
+                } else if (/^(?:hemograma|bioquimica|gasometria|coagulograma|ionograma|funcao\s*(?:renal|hepatica)|serologia|hormonios)/.test(norm)) {
+                    currentTarget = 'blood';
+                }
+
+                sections[currentTarget].push(line);
+            }
+
+            return {
+                bloodText: sections.blood.join('\n'),
+                easText: sections.eas.join('\n'),
+                lcrText: sections.lcr.join('\n'),
+                hmcText: sections.hmc.join('\n'),
+                urocultText: sections.urocult.join('\n'),
+                swabText: sections.swab.join('\n'),
+                quadriplexText: sections.quadriplex.join('\n'),
+                coprocultText: sections.coprocult.join('\n'),
+                fecalPanelText: sections.fecalPanel.join('\n')
+            };
+        }
+
+        function parseQualValue(valRaw) {
+            if (!valRaw) return null;
+            const clean = valRaw.trim().replace(/\.$/, '');
+            const norm = normalizeStr(clean);
+
+            if (/^(?:nao\s*reagente|negativo|negativa|ausente|ausentes|normal|nao\s*detectado|nao\s*detectada)/.test(norm)) {
+                return 'neg';
+            }
+            if (/^(?:reagente|positivo|positiva|presente|detectado|detectada)/.test(norm)) {
+                return 'pos';
+            }
+            if (/^(\+{1,4}|tracos|traços)/.test(norm)) {
+                return norm.startsWith('traco') ? 'traços' : clean;
+            }
+            return clean;
+        }
+
+        function extractQualitativeField(blockText, labelRegex) {
+            const regex = new RegExp(`(?:^|[\\n\\r•\\-])\\s*(?:${labelRegex})[\\s.:=\\-–>]*([^\\n\\r(]+)`, 'i');
+            const m = blockText.match(regex);
+            if (!m) return null;
+            let raw = m[1].trim();
+            // Remove observações tipo "(VR: ...)" ou "Referência..."
+            raw = raw.split(/\b(?:vr|valor\s*de\s*refer|refer[êe]ncia)\b/i)[0].trim();
+            return raw;
+        }
+
+        function parseEASBlock(easText) {
+            if (!easText.trim()) return null;
+            const parts = [];
+
+            // Leucócitos / Piócitos urinários
+            const leucoRaw = extractQualitativeField(easText, 'Leuc[óo]citos|Pi[óo]citos');
+            if (leucoRaw) {
+                const numMatch = leucoRaw.match(/([<>]?\s*\d+(?:[.,]\d+)?(?:\s*(?:a|-)\s*\d+)?)/);
+                if (numMatch) {
+                    const unit = /campo/i.test(leucoRaw) ? '/campo' : (/ml/i.test(leucoRaw) ? '/mL' : '/campo');
+                    parts.push(`Leuco ${numMatch[1].replace(/\s+/g, '')}${unit}`);
+                } else {
+                    parts.push(`Leuco ${parseQualValue(leucoRaw)}`);
+                }
+            }
+
+            // Hemácias / Eritrócitos urinários
+            const hemRaw = extractQualitativeField(easText, 'Hem[áa]cias|Eritr[óo]citos');
+            if (hemRaw) {
+                const numMatch = hemRaw.match(/([<>]?\s*\d+(?:[.,]\d+)?(?:\s*(?:a|-)\s*\d+)?)/);
+                if (numMatch) {
+                    const unit = /campo/i.test(hemRaw) ? '/campo' : (/ml/i.test(hemRaw) ? '/mL' : '/campo');
+                    parts.push(`Hem ${numMatch[1].replace(/\s+/g, '')}${unit}`);
+                } else {
+                    parts.push(`Hem ${parseQualValue(hemRaw)}`);
+                }
+            }
+
+            // Nitrito
+            const nitRaw = extractQualitativeField(easText, 'Nitritos?');
+            if (nitRaw) parts.push(`Nit ${parseQualValue(nitRaw)}`);
+
+            // Esterase leucocitária
+            const estRaw = extractQualitativeField(easText, 'Esterase\\s*Leucocit[áa]ria|Est\\.?\\s*Leucocit[áa]ria');
+            if (estRaw) parts.push(`EstLeuc ${parseQualValue(estRaw)}`);
+
+            // Proteínas
+            const protRaw = extractQualitativeField(easText, 'Prote[íi]nas?');
+            if (protRaw) parts.push(`Prot ${parseQualValue(protRaw)}`);
+
+            // Glicose
+            const glicRaw = extractQualitativeField(easText, 'Glicose');
+            if (glicRaw) parts.push(`Glic ${parseQualValue(glicRaw)}`);
+
+            // Cetonas / Corpos Cetônicos
+            const cetRaw = extractQualitativeField(easText, 'Corpos\\s*Cet[ôo]nicos|Cetonas?');
+            if (cetRaw) parts.push(`Cet ${parseQualValue(cetRaw)}`);
+
+            if (parts.length === 0) return null;
+            return {
+                id: 'blk_eas',
+                acronym: 'EAS',
+                display: `EAS: ${parts.join(' / ')}`
+            };
+        }
+
+        function parseLCRBlock(lcrText) {
+            if (!lcrText.trim()) return null;
+            const parts = [];
+
+            // Celularidade / Leucócitos no LCR
+            const celRaw = extractQualitativeField(lcrText, 'Celularidade|Leuc[óo]citos|C[ée]lulas\\s*Nucleadas');
+            let celStr = '';
+            if (celRaw) {
+                const numMatch = celRaw.match(/([<>]?\s*\d+(?:[.,]\d+)?)/);
+                celStr = numMatch ? `Cel ${numMatch[1].replace(/\s+/g, '')}` : `Cel ${celRaw}`;
+            }
+
+            // Diferencial do LCR
+            const diffParts = [];
+            const linfRaw = extractQualitativeField(lcrText, 'Linf[óo]citos');
+            if (linfRaw) {
+                const m = linfRaw.match(/(\d+(?:[.,]\d+)?)/);
+                if (m) diffParts.push(`Linf ${m[1]}%`);
+            }
+            const neutRaw = extractQualitativeField(lcrText, 'Neutr[óo]filos|Polimorfonucleares|Segmentados');
+            if (neutRaw) {
+                const m = neutRaw.match(/(\d+(?:[.,]\d+)?)/);
+                if (m) diffParts.push(`Neut ${m[1]}%`);
+            }
+            const monoRaw = extractQualitativeField(lcrText, 'Mon[óo]citos');
+            if (monoRaw) {
+                const m = monoRaw.match(/(\d+(?:[.,]\d+)?)/);
+                if (m) diffParts.push(`Mono ${m[1]}%`);
+            }
+
+            if (celStr) {
+                parts.push(diffParts.length > 0 ? `${celStr} (${diffParts.join(' / ')})` : celStr);
+            } else if (diffParts.length > 0) {
+                parts.push(diffParts.join(' / '));
+            }
+
+            // Glicorraquia
+            const glicRaw = extractQualitativeField(lcrText, 'Glicose|Glicorraquia');
+            if (glicRaw) {
+                const m = glicRaw.match(/(\d+(?:[.,]\d+)?)/);
+                parts.push(`Glic ${m ? m[1] : glicRaw}`);
+            }
+
+            // Proteinorraquia
+            const protRaw = extractQualitativeField(lcrText, 'Prote[íi]nas?(?:\\s*Totais)?|Proteinorraquia');
+            if (protRaw) {
+                const m = protRaw.match(/(\d+(?:[.,]\d+)?)/);
+                parts.push(`Prot ${m ? m[1] : protRaw}`);
+            }
+
+            // Bacterioscopia / Gram
+            const gramRaw = extractQualitativeField(lcrText, 'Bacterioscopia|Colora[çc][ãa]o\\s*de\\s*Gram|Gram');
+            if (gramRaw) {
+                const normG = normalizeStr(gramRaw);
+                if (/ausencia|nao\s*foram\s*observad|negativ/.test(normG)) {
+                    parts.push('Gram neg');
+                } else {
+                    parts.push(`Gram ${gramRaw}`);
+                }
+            }
+
+            // Cultura LCR
+            const cultRaw = extractQualitativeField(lcrText, 'Cultura');
+            if (cultRaw) {
+                parts.push(`Cult ${summarizeCultureText(cultRaw)}`);
+            }
+
+            if (parts.length === 0) return null;
+            return {
+                id: 'blk_lcr',
+                acronym: 'LCR',
+                display: `LCR: ${parts.join(' / ')}`
+            };
+        }
+
+        function summarizeCultureText(text) {
+            const norm = normalizeStr(text);
+            if (/em\s*andamento|parcial|aguardando|incubacao/.test(norm)) {
+                const timeMatch = text.match(/(\d+\s*h(?:oras)?|\d+\s*dias?)/i);
+                return timeMatch ? `em andamento (${timeMatch[1].replace(/\s+/g, '')})` : 'em andamento';
+            }
+            if (/sem\s*crescimento|nao\s*houve\s*crescimento|negativ|ausencia\s*de\s*crescimento|flora\s*normal|microbiota\s*normal/.test(norm)) {
+                return 'neg';
+            }
+            // Tenta extrair o microrganismo isolado
+            const orgMatch = text.match(/(?:isolad[oa]|identificad[oa]|crescimento\s*de|microrganismo|agente|resultado)[\s:.-]*([^\n\r]+)/i);
+            let result = orgMatch ? orgMatch[1].trim() : text.trim();
+            // Limpa excessos
+            result = result.replace(/^[:.\-\s]+/, '').split(/\b(?:antibiograma|sensibilidade|metodo|material)\b/i)[0].trim();
+            return result || 'neg';
+        }
+
+        function parseMicrobiologyBlocks(sections, fullRawText) {
+            const results = [];
+
+            // 1. Hemocultura (suporta 1ª e 2ª amostras se separadas ou bloco único)
+            const hmcSource = sections.hmcText || (/\bhemocultura\b/i.test(fullRawText) ? extractContextAround(fullRawText, 'hemocultura') : '');
+            if (hmcSource) {
+                const sample1Match = hmcSource.match(/(?:1[ªa°]?\s*amostra|amostra\s*1)[\s:.-]*([^\n\r]+)/i);
+                const sample2Match = hmcSource.match(/(?:2[ªa°]?\s*amostra|amostra\s*2)[\s:.-]*([^\n\r]+)/i);
+
+                if (sample1Match || sample2Match) {
+                    if (sample1Match) {
+                        results.push({ id: 'blk_hmc1', acronym: 'Hmc1', display: `Hmc1: ${summarizeCultureText(sample1Match[1])}` });
+                    }
+                    if (sample2Match) {
+                        results.push({ id: 'blk_hmc2', acronym: 'Hmc2', display: `Hmc2: ${summarizeCultureText(sample2Match[1])}` });
+                    }
+                } else {
+                    const bodyLines = hmcSource.split(/\r?\n/).filter(l => !/^(?:hemocultura|material|metodo)/i.test(normalizeStr(l.trim())) && l.trim());
+                    const status = summarizeCultureText(bodyLines.join(' '));
+                    results.push({ id: 'blk_hmc', acronym: 'Hmc', display: `Hmc: ${status}` });
+                }
+            }
+
+            // 2. Urocultura
+            const uroSource = sections.urocultText || (/\burocultura\b/i.test(fullRawText) ? extractContextAround(fullRawText, 'urocultura') : '');
+            if (uroSource) {
+                const bodyLines = uroSource.split(/\r?\n/).filter(l => !/^(?:urocultura|cultura\s*de\s*urina|material|metodo)/i.test(normalizeStr(l.trim())) && l.trim());
+                const joined = bodyLines.join(' ');
+                let status = summarizeCultureText(joined);
+                // Se houver contagem de colônias explícita em outra linha e ainda não estiver no status
+                const ufcMatch = joined.match(/([<>]?\s*\d+(?:[.,]\d+)*\s*ufc\/ml)/i);
+                if (ufcMatch && status !== 'neg' && !/ufc/i.test(status)) {
+                    status = `${status} ${ufcMatch[1]}`;
+                }
+                results.push({ id: 'blk_urocult', acronym: 'Urocult', display: `Urocult: ${status}` });
+            }
+
+            // 3. Swab de Vigilância
+            const swabSource = sections.swabText || (/\bswab\s*(?:de\s*)?vigil[âa]ncia\b/i.test(fullRawText) ? extractContextAround(fullRawText, 'swab\\s*(?:de\\s*)?vigil[âa]ncia') : '');
+            if (swabSource) {
+                const normS = normalizeStr(swabSource);
+                if (/nao\s*detectad|negativ|ausencia|sem\s*crescimento/.test(normS) && !/\b(?:positivo|detectado|reagente)\b/.test(normS.replace(/nao\s*detectad[oa]/g, ''))) {
+                    results.push({ id: 'blk_swab', acronym: 'SwabVig', display: 'SwabVig: neg' });
+                } else {
+                    const detectedMechs = [];
+                    if (/\bkpc\b.*(?:detectad|positiv|reagente)|(?:detectad|positiv|reagente).*\bkpc\b/i.test(normS)) detectedMechs.push('KPC');
+                    if (/\bmrsa\b.*(?:detectad|positiv|reagente)|(?:detectad|positiv|reagente).*\bmrsa\b/i.test(normS)) detectedMechs.push('MRSA');
+                    if (/\bvre\b.*(?:detectad|positiv|reagente)|(?:detectad|positiv|reagente).*\bvre\b/i.test(normS)) detectedMechs.push('VRE');
+                    if (/\besbl\b.*(?:detectad|positiv|reagente)|(?:detectad|positiv|reagente).*\besbl\b/i.test(normS)) detectedMechs.push('ESBL');
+                    if (/\bndm\b.*(?:detectad|positiv|reagente)|(?:detectad|positiv|reagente).*\bndm\b/i.test(normS)) detectedMechs.push('NDM');
+
+                    if (detectedMechs.length > 0) {
+                        results.push({ id: 'blk_swab', acronym: 'SwabVig', display: `SwabVig: detectado (${detectedMechs.join('/')})` });
+                    } else {
+                        const bodyLines = swabSource.split(/\r?\n/).filter(l => !/^(?:swab|pesquisa|cultura|material|metodo)/i.test(normalizeStr(l.trim())) && l.trim());
+                        results.push({ id: 'blk_swab', acronym: 'SwabVig', display: `SwabVig: ${summarizeCultureText(bodyLines.join(' '))}` });
+                    }
+                }
+            }
+
+            // 4. Painel Viral / Quadriplex Respiratório
+            const quadSource = sections.quadriplexText || (/\b(?:quadriplex|painel\s*viral)\b/i.test(fullRawText) ? extractContextAround(fullRawText, '(?:quadriplex|painel\\s*viral)') : '');
+            if (quadSource || /\b(?:influenza\s*a|virus\s*sincicial\s*respiratorio|vsr)\b/i.test(fullRawText)) {
+                const targetText = quadSource || fullRawText;
+                const viruses = [
+                    { name: 'InfA', regex: /Influenza\s*A[\s.:=\\-–>]*([^\n\r(]+)/i },
+                    { name: 'InfB', regex: /Influenza\s*B[\s.:=\\-–>]*([^\n\r(]+)/i },
+                    { name: 'VSR', regex: /(?:V[íi]rus\s*Sincicial\s*Respirat[óo]rio|VSR)[\s.:=\\-–>]*([^\n\r(]+)/i },
+                    { name: 'Covid', regex: /(?:SARS-CoV-2|Covid-19|Coronav[íi]rus)[\s.:=\\-–>]*([^\n\r(]+)/i }
+                ];
+
+                const positives = [];
+                let anyTested = false;
+
+                for (const v of viruses) {
+                    const m = targetText.match(v.regex);
+                    if (m) {
+                        anyTested = true;
+                        const status = parseQualValue(m[1]);
+                        if (status === 'pos') {
+                            positives.push(`${v.name} detectado`);
+                        }
+                    }
+                }
+
+                if (anyTested) {
+                    results.push({
+                        id: 'blk_quad',
+                        acronym: 'Quadriplex',
+                        display: positives.length > 0 ? `Quadriplex: ${positives.join(', ')}` : 'Quadriplex: neg'
+                    });
+                }
+            }
+
+            // 5. Coprocultura
+            const coproSource = sections.coprocultText || (/\bcoprocultura\b/i.test(fullRawText) ? extractContextAround(fullRawText, 'coprocultura') : '');
+            if (coproSource) {
+                const bodyLines = coproSource.split(/\r?\n/).filter(l => !/^(?:coprocultura|cultura\s*de\s*fezes|material|metodo)/i.test(normalizeStr(l.trim())) && l.trim());
+                results.push({
+                    id: 'blk_copro',
+                    acronym: 'Coprocult',
+                    display: `Coprocult: ${summarizeCultureText(bodyLines.join(' '))}`
+                });
+            }
+
+            // 6. Painel Fecal Explícito: Rotavirus, Adenovirus, Clostridium
+            const fecalTarget = sections.fecalPanelText || fullRawText;
+
+            const rotaRaw = extractQualitativeField(fecalTarget, 'Pesquisa\\s*de\\s*Rotav[íi]rus|Rotav[íi]rus');
+            if (rotaRaw) {
+                results.push({
+                    id: 'blk_rota',
+                    acronym: 'Rotavirus',
+                    display: `Rotavirus: ${parseQualValue(rotaRaw)}`
+                });
+            }
+
+            const adenoRaw = extractQualitativeField(fecalTarget, 'Pesquisa\\s*de\\s*Adenov[íi]rus|Adenov[íi]rus');
+            if (adenoRaw) {
+                results.push({
+                    id: 'blk_adeno',
+                    acronym: 'Adenovirus',
+                    display: `Adenovirus: ${parseQualValue(adenoRaw)}`
+                });
+            }
+
+            // Clostridium difficile (pode vir em linha única ou separado em Toxina A/B e GDH)
+            const clostSingle = extractQualitativeField(fecalTarget, 'Clostridium\\s*difficile(?:\\s*Toxinas?\\s*A\\/?B)?|Pesquisa\\s*de\\s*Clostridium');
+            const toxABRaw = extractQualitativeField(fecalTarget, 'Toxinas?\\s*A\\s*(?:e|\\/)\\s*B|Toxina\\s*A\\/B');
+            const gdhRaw = extractQualitativeField(fecalTarget, 'Ant[íi]geno\\s*GDH|GDH');
+
+            if (toxABRaw || gdhRaw) {
+                const toxStatus = toxABRaw ? parseQualValue(toxABRaw) : null;
+                const gdhStatus = gdhRaw ? parseQualValue(gdhRaw) : null;
+
+                if (toxStatus === 'neg' && (!gdhStatus || gdhStatus === 'neg')) {
+                    results.push({ id: 'blk_clost', acronym: 'Clostridium', display: 'Clostridium: neg' });
+                } else {
+                    const cParts = [];
+                    if (gdhStatus) cParts.push(`GDH ${gdhStatus}`);
+                    if (toxStatus) cParts.push(`Tox A/B ${toxStatus}`);
+                    results.push({ id: 'blk_clost', acronym: 'Clostridium', display: `Clostridium: ${cParts.join(' / ')}` });
+                }
+            } else if (clostSingle) {
+                results.push({
+                    id: 'blk_clost',
+                    acronym: 'Clostridium',
+                    display: `Clostridium: ${parseQualValue(clostSingle)}`
+                });
+            }
+
+            return results;
+        }
+
+        function extractContextAround(fullText, keywordPattern) {
+            const regex = new RegExp(`(?:^|[\\n\\r])([^\\n\\r]*${keywordPattern}[^\\n\\r]*(?:\\r?\\n[^\\n\\r]+){0,5})`, 'i');
+            const m = fullText.match(regex);
+            return m ? m[1] : '';
+        }
+
+        // =========================================================================
+        // 4. MOTOR DE EXTRAÇÃO QUANTITATIVA E ORQUESTRAÇÃO PRINCIPAL
+        // =========================================================================
+        function escapeRegex(str) {
+            return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function extractExamDate(text) {
+            const contextDateRegex = /(?:coleta|data|exame|libera[çc][ãa]o|emiss[ãa]o)[\s:.-]*(\d{2}\/\d{2}(?:\/\d{2,4})?)/i;
+            const contextMatch = text.match(contextDateRegex);
+            if (contextMatch) {
+                return formatShortDate(contextMatch[1]);
+            }
+
+            const genericDateRegex = /\b(\d{2}\/\d{2}\/\d{4})\b/;
+            const genericMatch = text.match(genericDateRegex);
+            if (genericMatch) {
+                return formatShortDate(genericMatch[1]);
+            }
+            return null;
+        }
+
+        function formatShortDate(dateStr) {
+            const parts = dateStr.split('/');
+            if (parts.length >= 2) {
+                return `${parts[0]}/${parts[1]}`;
+            }
+            return dateStr;
+        }
+
+        function extractValueForRule(text, rule) {
+            const sortedTerms = [...rule.terms].sort((a, b) => b.length - a.length);
+
+            for (const term of sortedTerms) {
+                const escapedTerm = escapeRegex(term);
+                const flags = rule.caseSensitive ? 'g' : 'gi';
+                const pattern = `(?:^|[\\s\\n\\r•\\-:>])(${escapedTerm})(?:\\s*\\([^)]*\\))?[\\s.:=\\-–>\\n\\r]*(?:resultado[\\s:.-]*)?([<>]?\\s*[+-]?\\d+(?:[.,]\\d+)?)`;
+                const regex = new RegExp(pattern, flags);
+
+                let match;
+                while ((match = regex.exec(text)) !== null) {
+                    const matchedIndex = match.index;
+                    const prefixContext = text.slice(Math.max(0, matchedIndex - 25), matchedIndex).toLowerCase();
+                    if (prefixContext.includes('referência') || prefixContext.includes('referencia') || prefixContext.includes('vr:')) {
+                        continue;
+                    }
+
+                    let rawVal = match[2].replace(/\s+/g, '');
+
+                    if (rule.isDiff) {
+                        const afterMatchText = text.slice(match.index + match[0].length, match.index + match[0].length + 25);
+                        const numericVal = parseFloat(rawVal.replace(',', '.'));
+                        if (numericVal > 100) {
+                            const percentLookahead = afterMatchText.match(/(\d+(?:[.,]\d+)?)\s*%/);
+                            if (percentLookahead) {
+                                rawVal = percentLookahead[1];
+                            }
+                        }
+                    }
+
+                    return rawVal;
+                }
+            }
+            return null;
+        }
+
+        function processExams() {
+            const rawText = document.getElementById('rawInput').value;
+            const outputEl = document.getElementById('outputResult');
+            const chipsCard = document.getElementById('previewChipsCard');
+            const chipsContainer = document.getElementById('chipsContainer');
+            const countBadge = document.getElementById('detectedCountBadge');
+            const dateInfoEl = document.getElementById('detectedDateInfo');
+
+            if (!rawText.trim()) {
+                outputEl.value = '';
+                chipsCard.classList.add('hidden');
+                countBadge.textContent = '0 itens extraídos';
+                ignoredIds.clear();
+                return;
+            }
+
+            // Separa seções para não cruzar leucócitos/glicose de urina ou líquor com exames séricos
+            const sections = isolateSections(rawText);
+            const bloodSearchText = sections.bloodText || rawText;
+
+            const rules = getAllQuantitativeRules();
+            const extractedItems = [];
+            const diffItems = [];
+            const seenAcronyms = new Set();
+
+            // 1. Extrai exames quantitativos (sangue/gasometria/bioquímica)
+            for (const rule of rules) {
+                if (seenAcronyms.has(rule.acronym)) continue;
+
+                const val = extractValueForRule(bloodSearchText, rule);
+                if (val !== null) {
+                    seenAcronyms.add(rule.acronym);
+                    const formattedValue = `${rule.acronym} ${val}${rule.unit || ''}`;
+                    const itemObj = {
+                        id: rule.id,
+                        acronym: rule.acronym,
+                        display: formattedValue,
+                        isDiff: Boolean(rule.isDiff)
+                    };
+
+                    if (rule.isDiff) {
+                        diffItems.push(itemObj);
+                    } else {
+                        extractedItems.push(itemObj);
+                    }
+                }
+            }
+
+            // 2. Extrai blocos clínicos especiais (EAS, LCR, Culturas, Swab, Quadriplex, Fecais)
+            const specialItems = [];
+            const easItem = parseEASBlock(sections.easText);
+            if (easItem) specialItems.push(easItem);
+
+            const lcrItem = parseLCRBlock(sections.lcrText);
+            if (lcrItem) specialItems.push(lcrItem);
+
+            const microItems = parseMicrobiologyBlocks(sections, rawText);
+            specialItems.push(...microItems);
+
+            // 3. Monta linha final respeitando itens ignorados pelo usuário
+            const activeMainItems = extractedItems.filter(item => !ignoredIds.has(item.id));
+            const activeDiffItems = diffItems.filter(item => !ignoredIds.has(item.id));
+            const activeSpecialItems = specialItems.filter(item => !ignoredIds.has(item.id));
+
+            const finalSegments = [];
+            let leucoAttached = false;
+
+            for (const item of activeMainItems) {
+                if (item.id === 'leuco' && activeDiffItems.length > 0) {
+                    const diffStr = activeDiffItems.map(d => d.display).join(' / ');
+                    finalSegments.push(`${item.display} (${diffStr})`);
+                    leucoAttached = true;
+                } else {
+                    finalSegments.push(item.display);
+                }
+            }
+
+            if (!leucoAttached && activeDiffItems.length > 0) {
+                for (const d of activeDiffItems) {
+                    finalSegments.push(d.display);
+                }
+            }
+
+            for (const sp of activeSpecialItems) {
+                finalSegments.push(sp.display);
+            }
+
+            // 4. Prefixo de data (DD/MM)
+            const includeDate = document.getElementById('includeDateCheckbox').checked;
+            const detectedDate = extractExamDate(rawText);
+            let finalLine = finalSegments.join(currentSeparator);
+
+            if (finalLine && includeDate && detectedDate) {
+                finalLine = `(${detectedDate}) ${finalLine}`;
+            }
+
+            outputEl.value = finalLine;
+
+            // 5. Atualiza contador e chips de conferência
+            const allFound = [...extractedItems, ...diffItems, ...specialItems];
+            countBadge.textContent = `${allFound.length} ${allFound.length === 1 ? 'item extraído' : 'itens extraídos'}`;
+
+            if (allFound.length > 0) {
+                chipsCard.classList.remove('hidden');
+                dateInfoEl.textContent = detectedDate ? `Data: ${detectedDate}` : '';
+                
+                chipsContainer.innerHTML = allFound.map(item => {
+                    const isIgnored = ignoredIds.has(item.id);
+                    return `
+                        <button 
+                            type="button" 
+                            onclick="toggleIgnoreItem('${item.id}')"
+                            title="${isIgnored ? 'Clique para incluir novamente' : 'Clique para remover da linha'}"
+                            class="px-2.5 py-1 rounded-lg text-xs font-mono-custom font-medium border transition-all flex items-center gap-1.5 ${
+                                isIgnored 
+                                ? 'bg-slate-100 text-slate-400 border-slate-200 line-through opacity-60' 
+                                : 'bg-sky-50 text-sky-900 border-sky-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200'
+                            }"
+                        >
+                            <span>${item.display}</span>
+                            <span class="text-[10px] font-bold">${isIgnored ? '+' : '×'}</span>
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                chipsCard.classList.add('hidden');
+            }
+        }
+
+        function toggleIgnoreItem(id) {
+            if (ignoredIds.has(id)) {
+                ignoredIds.delete(id);
+            } else {
+                ignoredIds.add(id);
+            }
+            processExams();
+        }
+
+        // =========================================================================
+        // 5. AÇÕES DE INTERFACE, CLIPBOARD E SEPARADORES
+        // =========================================================================
+        function handlePaste() {
+            setTimeout(() => {
+                ignoredIds.clear();
+                processExams();
+                if (document.getElementById('autoCopyCheckbox').checked) {
+                    copyResult(true);
+                }
+            }, 30);
+        }
+
+        function setSeparator(sep, shouldSave = true) {
+            currentSeparator = sep;
+            document.querySelectorAll('.sep-btn').forEach(btn => {
+                if (btn.getAttribute('data-sep') === sep) {
+                    btn.className = 'sep-btn px-2.5 py-1 text-xs font-mono-custom font-semibold rounded-md bg-white text-sky-700 shadow-sm transition-all';
+                } else {
+                    btn.className = 'sep-btn px-2.5 py-1 text-xs font-mono-custom font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+                }
+            });
+            if (shouldSave) savePreferences();
+            processExams();
+        }
+
+        function copyTextToClipboard(text) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            temp.setSelectionRange(0, 99999);
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (e) {
+                console.error(e);
+            }
+            document.body.removeChild(temp);
+            return ok;
+        }
+
+        function copyResult(isAuto = false) {
+            const outputEl = document.getElementById('outputResult');
+            if (!outputEl.value.trim()) {
+                if (!isAuto) showToast('Nenhum resultado para copiar.');
+                return;
+            }
+
+            outputEl.select();
+            outputEl.setSelectionRange(0, 99999);
+
+            let success = false;
+            try {
+                success = document.execCommand('copy');
+            } catch (err) {
+                success = copyTextToClipboard(outputEl.value);
+            }
+
+            if (success) {
+                const btn = document.getElementById('copyBtn');
+                const btnText = document.getElementById('copyBtnText');
+                
+                btn.classList.remove('bg-sky-600', 'hover:bg-sky-700');
+                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+                btnText.textContent = 'Copiado!';
+
+                showToast(isAuto ? 'Auto-copiado ao colar!' : 'Resumo copiado para a área de transferência!');
+
+                setTimeout(() => {
+                    btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+                    btn.classList.add('bg-sky-600', 'hover:bg-sky-700');
+                    btnText.textContent = 'Copiar Resumo';
+                }, 2000);
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        function clearInput() {
+            document.getElementById('rawInput').value = '';
+            ignoredIds.clear();
+            processExams();
+            document.getElementById('rawInput').focus();
+        }
+
+        function loadExample() {
+            ignoredIds.clear();
+            const sampleLaudo = `LABORATÓRIO CENTRAL HOSPITALAR
+Paciente: EXEMPLO DA SILVA   Atendimento: 458921
+Data da Coleta: 25/11/2026 07:10
+
+HEMOGRAMA COMPLETO
+Hemoglobina .............. 11,2 g/dL          (VR: 12,0 a 16,0)
+Hematócrito .............. 34,0 %             (VR: 36,0 a 48,0)
+Leucócitos ............... 12.400 /mm3        (VR: 4.000 a 11.000)
+  Bastonetes ............. 4 %      496 /mm3  (VR: 0 a 5 %)
+  Segmentados ............ 65 %     8.060 /mm3 (VR: 45 a 70 %)
+  Linfócitos ............. 22 %     2.728 /mm3 (VR: 20 a 45 %)
+  Monócitos .............. 7 %      868 /mm3  (VR: 2 a 10 %)
+Plaquetas ................ 245.000 /mm3       (VR: 150.000 a 450.000)
+
+BIOQUÍMICA E INFLAMATÓRIOS
+Proteína C Reativa ....... 45,8 mg/L          (VR: < 5,0)
+Ureia .................... 38 mg/dL           (VR: 15 a 45)
+Creatinina ............... 0,92 mg/dL         (VR: 0,60 a 1,10)
+Sódio .................... 138 mEq/L          (VR: 135 a 145)
+Potássio ................. 4,2 mEq/L          (VR: 3,5 a 5,1)
+Lactato Arterial ......... 1,4 mmol/L         (VR: 0,5 a 1,6)
+
+URINA TIPO I (EAS)
+Leucócitos ............... 15 /campo          (VR: Até 5 /campo)
+Hemácias ................. 3 /campo           (VR: Até 3 /campo)
+Nitrito .................. Negativo
+Esterase Leucocitária .... +
+Proteínas ................ Ausente
+
+HEMOCULTURA
+1ª Amostra: Sem crescimento bacteriano em 48 horas (parcial)
+2ª Amostra: Negativa
+
+UROCULTURA
+Resultado: Escherichia coli > 100.000 UFC/mL
+
+SWAB DE VIGILÂNCIA
+Pesquisa de KPC / VRE / MRSA: Não detectado
+
+PAINEL VIRAL RESPIRATÓRIO (QUADRIPLEX)
+Influenza A .............. Não detectado
+Influenza B .............. Não detectado
+Vírus Sincicial Respiratório (VSR): Detectado
+SARS-CoV-2 ............... Não detectado
+
+COPROCULTURA
+Resultado: Negativa (ausência de enteropatógenos)
+
+PESQUISA DE ROTAVÍRUS
+Resultado: Negativo
+
+PESQUISA DE ADENOVÍRUS
+Resultado: Negativo
+
+CLOSTRIDIUM DIFFICILE
+Antígeno GDH ............. Negativo
+Toxina A/B ............... Negativo`;
+
+            document.getElementById('rawInput').value = sampleLaudo;
+            processExams();
+        }
+
+        // =========================================================================
+        // 6. PAINEL DE PERSONALIZAÇÃO E EXPORTAÇÃO/IMPORTAÇÃO DE REGRAS
+        // =========================================================================
+        function toggleSettings() {
+            document.getElementById('settingsPanel').classList.toggle('hidden');
+        }
+
+        function toggleImportBox() {
+            document.getElementById('importBox').classList.toggle('hidden');
+        }
+
+        function updateCustomBadge() {
+            const badge = document.getElementById('customCountBadge');
+            if (customRules.length > 0) {
+                badge.textContent = customRules.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function addCustomRule(event) {
+            event.preventDefault();
+            const termsRaw = document.getElementById('newRuleTerms').value.trim();
+            const acronym = document.getElementById('newRuleAcronym').value.trim();
+            const unit = document.getElementById('newRuleUnit').value.trim();
+
+            if (!termsRaw || !acronym) return;
+
+            const terms = termsRaw.split(',').map(t => t.trim()).filter(Boolean);
+            const newRule = {
+                id: 'custom_' + Date.now(),
+                group: 'Personalizado',
+                acronym: acronym,
+                terms: terms,
+                unit: unit,
+                isCustom: true
+            };
+
+            customRules.unshift(newRule);
+            localStorage.setItem('medline_custom_rules', JSON.stringify(customRules));
+
+            document.getElementById('newRuleTerms').value = '';
+            document.getElementById('newRuleAcronym').value = '';
+            document.getElementById('newRuleUnit').value = '';
+
+            updateCustomBadge();
+            renderRulesList();
+            processExams();
+            showToast(`Sigla "${acronym}" adicionada!`);
+        }
+
+        function deleteCustomRule(id) {
+            customRules = customRules.filter(r => r.id !== id);
+            localStorage.setItem('medline_custom_rules', JSON.stringify(customRules));
+            updateCustomBadge();
+            renderRulesList();
+            processExams();
+        }
+
+        function resetCustomRules() {
+            customRules = [];
+            localStorage.removeItem('medline_custom_rules');
+            updateCustomBadge();
+            renderRulesList();
+            processExams();
+            showToast('Siglas extras removidas. Padrões mantidos.');
+        }
+
+        function exportConfig() {
+            if (customRules.length === 0) {
+                showToast('Nenhuma sigla extra cadastrada para exportar.');
+                return;
+            }
+            const jsonStr = JSON.stringify(customRules);
+            if (copyTextToClipboard(jsonStr)) {
+                showToast('Código das siglas extras copiado! Cole no outro computador.');
+            }
+        }
+
+        function importConfig() {
+            const raw = document.getElementById('importJsonInput').value.trim();
+            if (!raw) return;
+            try {
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) throw new Error('Formato inválido');
+                
+                const validItems = parsed.filter(item => item && item.acronym && Array.isArray(item.terms)).map((item, idx) => ({
+                    id: 'custom_' + Date.now() + '_' + idx,
+                    group: 'Personalizado',
+                    acronym: String(item.acronym).trim(),
+                    terms: item.terms.map(t => String(t).trim()).filter(Boolean),
+                    unit: item.unit ? String(item.unit).trim() : '',
+                    isCustom: true
+                }));
+
+                customRules = [...validItems, ...customRules];
+                localStorage.setItem('medline_custom_rules', JSON.stringify(customRules));
+                document.getElementById('importJsonInput').value = '';
+                document.getElementById('importBox').classList.add('hidden');
+                updateCustomBadge();
+                renderRulesList();
+                processExams();
+                showToast(`${validItems.length} sigla(s) importada(s) com sucesso!`);
+            } catch (e) {
+                showToast('Erro ao importar: verifique o texto JSON colado.');
+            }
+        }
+
+        function renderRulesList() {
+            const container = document.getElementById('rulesListContainer');
+            const filter = (document.getElementById('searchRuleInput').value || '').toLowerCase();
+            const allDisplayRules = [...customRules, ...DEFAULT_RULES, ...SPECIAL_BLOCKS_INFO];
+
+            const filtered = allDisplayRules.filter(r => 
+                r.acronym.toLowerCase().includes(filter) || 
+                r.group.toLowerCase().includes(filter) ||
+                r.terms.some(t => t.toLowerCase().includes(filter))
+            );
+
+            document.getElementById('totalRulesCount').textContent = filtered.length;
+
+            container.innerHTML = filtered.map(rule => `
+                <div class="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 text-xs">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="px-2 py-0.5 rounded font-mono-custom font-bold shrink-0 ${rule.isCustom ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">
+                            ${rule.acronym}
+                        </span>
+                        <div class="truncate">
+                            <span class="text-slate-700 font-medium">${rule.terms.join(', ')}</span>
+                            <span class="text-slate-400 ml-1.5">&bull; ${rule.group}</span>
+                        </div>
+                    </div>
+                    ${rule.isCustom ? `
+                        <button type="button" onclick="deleteCustomRule('${rule.id}')" class="text-rose-600 hover:text-rose-800 font-medium px-2 py-1 rounded hover:bg-rose-50 shrink-0">
+                            Excluir
+                        </button>
+                    ` : `
+                        <span class="text-[11px] text-slate-400 shrink-0">Padrão</span>
+                    `}
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
